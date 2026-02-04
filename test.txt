@@ -1,0 +1,105 @@
+1. Health Check Endpoint
+
+Endpoint: GET /health
+Purpose: Ensure the service is running and responsive.
+
+curl -X GET http://localhost:8000/health
+
+
+Expected response (JSON):
+
+{
+  "status": "healthy",
+  "engine": "BHA Third Eye v3 Async"
+}
+
+
+Test Case Variations:
+
+Check status code: Should return 200 OK.
+
+Simulate service down: Stop the server and ensure it fails gracefully.
+
+2. Retrieve Intel Endpoint
+
+Endpoint: POST /third-eye/intel
+Purpose: Fetch RSS feeds and newsletters.
+
+Basic test
+curl -X POST http://localhost:8000/third-eye/intel \
+     -H "Content-Type: application/json" \
+     -d '{
+           "feeds": ["https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml"]
+         }'
+
+
+Expected response:
+
+JSON with status: success.
+
+total_items > 0 (depending on feed content).
+
+data is a list of RSSItem objects:
+
+{
+  "status": "success",
+  "timestamp": "2026-02-04T12:34:56.789012",
+  "total_items": 10,
+  "data": [
+    {
+      "id": "abc123",
+      "title": "Sample Article",
+      "url": "https://example.com/article",
+      "content": "...",
+      "published": "2026-02-04T10:00:00",
+      "source": "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml",
+      "tier": "direct"
+    }
+  ]
+}
+
+Test Case Variations
+
+Multiple feeds
+
+curl -X POST http://localhost:8000/third-eye/intel \
+     -H "Content-Type: application/json" \
+     -d '{
+           "feeds": [
+             "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml",
+             "https://www.theguardian.com/world/rss"
+           ]
+         }'
+
+
+Multiple Feed lists
+
+curl -X POST http://localhost:8000/third-eye/intel \
+     -H "Content-Type: application/json" \
+     -d '{"feeds": []}'
+
+
+Expected response:
+
+{
+  "detail": "No feeds provided"
+}
+
+
+Invalid feed URL (should fall back to ScrapingBee)
+
+curl -X POST http://localhost:8000/third-eye/intel \
+     -H "Content-Type: application/json" \
+     -d '{"feeds": ["https://example.com/non-rss-page"]}'
+
+
+tier should be "third_eye" if fetched via ScrapingBee.
+
+Should not crash, returns empty data if parsing fails.
+
+Newsletter fetch (optional)
+If you set NEWSLETTER_EMAIL and NEWSLETTER_PASSWORD, you can test unseen emails:
+
+curl -X POST http://localhost:8000/third-eye/intel \
+     -H "Content-Type: application/json" \
+     -d '{"feeds": []}'
